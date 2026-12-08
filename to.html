@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>To-Do App</title>
+  <style>
+    :root { --ink:#1d2a2e; --muted:#55666b; --paper:#f6f8f7; --card:#fff; --line:#d5dedb; --accent:#0f6b5c; --danger:#b3261e; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; font-family:"Segoe UI", system-ui, sans-serif; background:var(--paper); color:var(--ink); line-height:1.5; display:flex; justify-content:center; padding:2rem 1rem; }
+    main { width:min(100%, 34rem); }
+    h1 { font-family:Georgia, serif; margin:0 0 1rem; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:0.75rem; padding:1.25rem; }
+    form { display:flex; gap:0.5rem; }
+    input[type="text"] { flex:1; min-width:0; padding:0.7rem 0.8rem; font-size:1rem; border:2px solid var(--line); border-radius:0.5rem; }
+    input[type="text"]:focus { outline:none; border-color:var(--accent); }
+    button { font:inherit; cursor:pointer; border-radius:0.5rem; border:none; }
+    .add { background:var(--accent); color:#fff; padding:0.7rem 1.2rem; font-weight:600; }
+    .add:hover { background:#0b5448; }
+    .error { color:var(--danger); min-height:1.5rem; margin:0.4rem 0 0; font-size:0.9rem; }
+    ul { list-style:none; margin:0.5rem 0 0; padding:0; }
+    li { display:flex; align-items:center; gap:0.75rem; padding:0.7rem 0; border-bottom:1px solid var(--line); }
+    li:last-child { border-bottom:none; }
+    li span { flex:1; word-break:break-word; }
+    li.done span { text-decoration:line-through; color:var(--muted); }
+    li input[type="checkbox"] { width:1.25rem; height:1.25rem; accent-color:var(--accent); cursor:pointer; }
+    .delete { background:transparent; color:var(--danger); border:1px solid var(--danger); padding:0.3rem 0.7rem; font-size:0.85rem; }
+    .delete:hover { background:var(--danger); color:#fff; }
+    .empty { color:var(--muted); text-align:center; padding:1rem 0 0.5rem; }
+    footer { display:flex; justify-content:space-between; align-items:center; margin-top:0.75rem; color:var(--muted); font-size:0.95rem; }
+    .clear { background:transparent; color:var(--accent); text-decoration:underline; padding:0; }
+    :focus-visible { outline:3px solid #f2b84b; outline-offset:2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>My To-Do List</h1>
+    <section class="card" aria-label="To-do list">
+      <form id="task-form">
+        <label for="task-input" class="visually-hidden" style="position:absolute;left:-9999px">New task</label>
+        <input type="text" id="task-input" placeholder="What needs doing?" maxlength="120" autocomplete="off">
+        <button type="submit" class="add">Add</button>
+      </form>
+      <p class="error" id="error" role="alert"></p>
+      <ul id="task-list"></ul>
+      <p class="empty" id="empty">No tasks yet. Add one above.</p>
+      <footer>
+        <span id="counter" aria-live="polite"></span>
+        <button type="button" class="clear" id="clear-done">Clear completed</button>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "todo-app-tasks";
+
+    // ---- State: one array holds everything ----
+    let tasks = loadTasks();
+
+    // ---- DOM references ----
+    const form = document.getElementById("task-form");
+    const input = document.getElementById("task-input");
+    const errorEl = document.getElementById("error");
+    const list = document.getElementById("task-list");
+    const emptyEl = document.getElementById("empty");
+    const counter = document.getElementById("counter");
+    const clearBtn = document.getElementById("clear-done");
+
+    // ---- Storage ----
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const data = JSON.parse(raw);
+        if (!Array.isArray(data)) return [];
+        // keep only valid items so corrupted data cannot break the app
+        return data.filter(t =>
+          t && typeof t.id === "number" &&
+          typeof t.text === "string" && t.text.trim() !== "" &&
+          typeof t.done === "boolean"
+        );
+      } catch (err) {
+        return []; // invalid JSON or storage blocked
+      }
+    }
+
+    function saveTasks() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      } catch (err) {
+        errorEl.textContent = "Could not save. Storage may be full or blocked.";
+      }
+    }
+
+    // ---- Actions (change state, save, then re-render) ----
+    function addTask(text) {
+      tasks.push({ id: Date.now(), text: text, done: false });
+      update();
+    }
+
+    function toggleTask(id) {
+      const task = tasks.find(t => t.id === id);
+      if (task) task.done = !task.done;
+      update();
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter(t => t.id !== id);
+      update();
+    }
+
+    function clearCompleted() {
+      tasks = tasks.filter(t => !t.done);
+      update();
+    }
+
+    function update() {
+      saveTasks();
+      render();
+    }
+
+    // ---- Render: rebuild the list from the array ----
+    function render() {
+      list.textContent = "";
+
+      tasks.forEach(task => {
+        const li = document.createElement("li");
+        if (task.done) li.classList.add("done");
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = task.done;
+        checkbox.setAttribute("aria-label", "Mark \"" + task.text + "\" as completed");
+        checkbox.addEventListener("change", () => toggleTask(task.id));
+
+        const span = document.createElement("span");
+        span.textContent = task.text; // textContent, never innerHTML
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "delete";
+        del.textContent = "Delete";
+        del.addEventListener("click", () => deleteTask(task.id));
+
+        li.append(checkbox, span, del);
+        list.appendChild(li);
+      });
+
+      const remaining = tasks.filter(t => !t.done).length;
+      counter.textContent = remaining + (remaining === 1 ? " task left" : " tasks left");
+      emptyEl.hidden = tasks.length > 0;
+      clearBtn.hidden = !tasks.some(t => t.done);
+    }
+
+    // ---- Events: click on Add, or Enter key (form submit) ----
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (text === "") {
+        errorEl.textContent = "Please type a task before adding.";
+        input.focus();
+        return;
+      }
+      errorEl.textContent = "";
+      addTask(text);
+      input.value = "";
+      input.focus();
+    });
+
+    input.addEventListener("input", () => { errorEl.textContent = ""; });
+    clearBtn.addEventListener("click", clearCompleted);
+
+    render();
+  </script>
+</body>
+</html>
