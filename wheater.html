@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weather Finder</title>
+  <style>
+    :root {
+      --ink: #14213d;
+      --muted: #5c677d;
+      --bg: #eef3fb;
+      --card: #ffffff;
+      --line: #d9e1f0;
+      --accent: #2563eb;
+      --accent-dark: #1d4fc4;
+      --danger: #b3261e;
+      --danger-bg: #fdecea;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+      padding: 2rem 1rem;
+    }
+
+    main { width: min(100%, 44rem); margin-inline: auto; }
+    .site-nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 1.5rem; }
+    .site-nav a { color: var(--accent); font-weight: 600; }
+    h1 { font-size: clamp(1.8rem, 5vw, 2.5rem); margin: 0 0 0.25rem; }
+    .subtitle { color: var(--muted); margin: 0 0 1.5rem; }
+
+    /* ---------- Search ---------- */
+    .search { position: relative; }
+    .search-row { display: flex; gap: 0.5rem; }
+    .search input {
+      flex: 1; min-width: 0;
+      font: inherit; font-size: 1.05rem;
+      padding: 0.8rem 1rem;
+      border: 2px solid var(--line);
+      border-radius: 0.6rem;
+      background: var(--card);
+    }
+    .search input:focus { outline: none; border-color: var(--accent); }
+    .search input[aria-invalid="true"] { border-color: var(--danger); }
+    .search button[type="submit"] {
+      font: inherit; font-weight: 600;
+      padding: 0.8rem 1.4rem;
+      border: none; border-radius: 0.6rem;
+      background: var(--accent); color: #fff;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .search button[type="submit"]:hover:not(:disabled) { background: var(--accent-dark); }
+    .search button[type="submit"]:disabled { opacity: 0.6; cursor: wait; }
+
+    .suggestions {
+      position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 0.25rem);
+      list-style: none; margin: 0; padding: 0.25rem;
+      background: var(--card); border: 1px solid var(--line); border-radius: 0.6rem;
+      box-shadow: 0 12px 28px rgba(20, 33, 61, 0.12);
+    }
+    .suggestions button {
+      width: 100%; text-align: left; font: inherit;
+      padding: 0.6rem 0.75rem; border: none; background: transparent;
+      border-radius: 0.4rem; cursor: pointer;
+    }
+    .suggestions button:hover, .suggestions button:focus-visible { background: var(--bg); }
+
+    :focus-visible { outline: 3px solid #f5a524; outline-offset: 2px; }
+
+    /* ---------- Status messages ---------- */
+    #status { margin-top: 1.25rem; }
+    .message { padding: 1rem 1.25rem; border-radius: 0.6rem; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+    .message.error { background: var(--danger-bg); border-color: #f2b8b5; color: var(--danger); }
+    .message.loading { display: flex; align-items: center; gap: 0.75rem; }
+    .spinner {
+      width: 1.25rem; height: 1.25rem; flex: none;
+      border: 3px solid var(--line); border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- Current weather ---------- */
+    .current {
+      margin-top: 1.25rem;
+      background: linear-gradient(135deg, #2563eb, #4f8df7);
+      color: #fff;
+      border-radius: 1rem;
+      padding: 1.5rem;
+    }
+    .current h2 { margin: 0; font-size: 1.4rem; }
+    .current .when { margin: 0 0 1rem; opacity: 0.85; font-size: 0.9rem; }
+    .current-main { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .current .icon { font-size: 4rem; line-height: 1; }
+    .current .temp { font-size: 3.5rem; font-weight: 700; line-height: 1; }
+    .current .desc { font-size: 1.1rem; }
+    .details { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+    .details li { font-size: 0.95rem; }
+
+    /* ---------- Forecast ---------- */
+    .forecast-title { margin: 1.75rem 0 0.75rem; font-size: 1.2rem; }
+    .forecast {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+      gap: 0.75rem;
+      list-style: none; margin: 0; padding: 0;
+    }
+    .day {
+      background: var(--card); border: 1px solid var(--line); border-radius: 0.8rem;
+      padding: 1rem 0.5rem; text-align: center;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .day:hover { transform: translateY(-4px); box-shadow: 0 10px 22px rgba(20, 33, 61, 0.1); }
+    .day .name { font-weight: 600; }
+    .day .icon { font-size: 2rem; margin: 0.25rem 0; }
+    .day .range { font-size: 0.95rem; }
+    .day .range .low { color: var(--muted); }
+    .day .rain { font-size: 0.85rem; color: var(--muted); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .day { transition: none; }
+      .day:hover { transform: none; }
+      .spinner { animation-duration: 2.4s; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="site-nav" aria-label="Site navigation">
+      <a href="index.html">Home</a>
+      <a href="stage.html">Pricing</a>
+      <a href="to.html">To-do</a>
+      <a href="wheater.html" aria-current="page">Weather</a>
+    </nav>
+    <h1>Weather Finder</h1>
+    <p class="subtitle">Search for any city to see today's weather and the next five days.</p>
+
+    <form id="form" class="search" novalidate autocomplete="off">
+      <label for="city" style="position:absolute;left:-9999px">City name</label>
+      <div class="search-row">
+        <input type="text" id="city" name="city" placeholder="Try Coimbatore, Paris or Tokyo" maxlength="60" aria-describedby="status">
+        <button type="submit" id="search-btn">Search</button>
+      </div>
+      <ul class="suggestions" id="suggestions" hidden></ul>
+    </form>
+
+    <div id="status" role="status" aria-live="polite"></div>
+    <section id="result" aria-label="Weather results"></section>
+  </main>
+
+  <script>
+    // ---------- 1. Settings: all API addresses in one place ----------
+    var API = {
+      geocode: "https://geocoding-api.open-meteo.com/v1/search",
+      forecast: "https://api.open-meteo.com/v1/forecast"
+    };
+    var DEBOUNCE_MS = 450;
+
+    // ---------- 2. Page elements ----------
+    var form = document.getElementById("form");
+    var input = document.getElementById("city");
+    var button = document.getElementById("search-btn");
+    var statusBox = document.getElementById("status");
+    var result = document.getElementById("result");
+    var suggestionList = document.getElementById("suggestions");
+
+    var latestRequest = 0;      // used to ignore old responses
+    var debounceTimer = null;
+
+    // ---------- 3. Small helpers ----------
+    function buildUrl(base, params) {
+      var parts = Object.keys(params).map(function (key) {
+        return key + "=" + encodeURIComponent(params[key]);
+      });
+      return base + "?" + parts.join("&");
+    }
+
+    function el(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;   // textContent, never innerHTML
+      return node;
+    }
+
+    function describe(code) {
+      if (code === 0) return { text: "Clear sky", icon: "\u2600\uFE0F" };
+      if (code === 1) return { text: "Mainly clear", icon: "\uD83C\uDF24\uFE0F" };
+      if (code === 2) return { text: "Partly cloudy", icon: "\u26C5" };
+      if (code === 3) return { text: "Overcast", icon: "\u2601\uFE0F" };
+      if (code === 45 || code === 48) return { text: "Foggy", icon: "\uD83C\uDF2B\uFE0F" };
+      if (code >= 51 && code <= 57) return { text: "Drizzle", icon: "\uD83C\uDF26\uFE0F" };
+      if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return { text: "Rain", icon: "\uD83C\uDF27\uFE0F" };
+      if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { text: "Snow", icon: "\uD83C\uDF28\uFE0F" };
+      if (code >= 95) return { text: "Thunderstorm", icon: "\u26C8\uFE0F" };
+      return { text: "Unknown", icon: "\uD83C\uDF21\uFE0F" };
+    }
+
+    function round(n) { return Math.round(n); }
+
+    // ---------- 4. Validation ----------
+    function validate(raw) {
+      var name = raw.trim();
+      if (name === "") return { ok: false, message: "Please type a city name." };
+      if (name.length < 2) return { ok: false, message: "Please type at least 2 letters." };
+      if (!/^[\p{L}\p{M}\s.'\u2019-]+$/u.test(name)) {
+        return { ok: false, message: "City names can only contain letters, spaces, hyphens and apostrophes." };
+      }
+      return { ok: true, name: name };
+    }
+
+    // ---------- 5. Data layer (async/await + response.ok) ----------
+    async function getJson(url, failMessage) {
+      var res;
+      try {
+        res = await fetch(url);
+      } catch (err) {
+        throw new Error("Could not connect. Please check your internet and try again.");
+      }
+      if (res.status === 429) throw new Error("Too many searches right now. Please wait a minute and try again.");
+      if (!res.ok) throw new Error(failMessage);
+      return res.json();
+    }
+
+    async function findCities(name, count) {
+      var url = buildUrl(API.geocode, { name: name, count: count, language: "en", format: "json" });
+      var data = await getJson(url, "The city search is not working right now. Please try again later.");
+      if (!data.results || data.results.length === 0) return [];
+      return data.results.map(function (c) {
+        return { name: c.name, region: c.admin1 || "", country: c.country || "", lat: c.latitude, lon: c.longitude };
+      });
+    }
+
+    async function getWeather(city) {
+      var url = buildUrl(API.forecast, {
+        latitude: city.lat,
+        longitude: city.lon,
+        current: "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m",
+        daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+        forecast_days: 5,
+        timezone: "auto"
+      });
+      return getJson(url, "The weather could not be loaded. Please try again later.");
+    }
+
+    function cityLabel(city) {
+      return [city.name, city.region, city.country].filter(Boolean).join(", ");
+    }
+
+    // ---------- 6. Showing states on the page ----------
+    function showMessage(text, type) {
+      statusBox.textContent = "";
+      if (!text) return;
+      var box = el("div", "message" + (type ? " " + type : ""));
+      if (type === "loading") box.appendChild(el("span", "spinner"));
+      box.appendChild(el("span", "", text));
+      if (type === "error") box.setAttribute("role", "alert");
+      statusBox.appendChild(box);
+    }
+
+    function showWeather(city, data) {
+      result.textContent = "";
+      var cur = data.current;
+      var now = describe(cur.weather_code);
+
+      var card = el("article", "current");
+      card.appendChild(el("h2", "", cityLabel(city)));
+      card.appendChild(el("p", "when", "Current conditions"));
+
+      var main = el("div", "current-main");
+      main.appendChild(el("span", "icon", now.icon));
+      main.appendChild(el("span", "temp", round(cur.temperature_2m) + "\u00B0C"));
+      main.appendChild(el("span", "desc", now.text));
+      card.appendChild(main);
+
+      var details = el("ul", "details");
+      details.appendChild(el("li", "", "Feels like " + round(cur.apparent_temperature) + "\u00B0C"));
+      details.appendChild(el("li", "", "Humidity " + cur.relative_humidity_2m + "%"));
+      details.appendChild(el("li", "", "Wind " + round(cur.wind_speed_10m) + " km/h"));
+      card.appendChild(details);
+      result.appendChild(card);
+
+      result.appendChild(el("h2", "forecast-title", "5-day forecast"));
+      var list = el("ul", "forecast");
+
+      data.daily.time.forEach(function (dateText, i) {
+        var info = describe(data.daily.weather_code[i]);
+        var date = new Date(dateText + "T12:00:00");
+        var label = i === 0 ? "Today" : date.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+
+        var item = el("li", "day");
+        item.appendChild(el("div", "name", label));
+        item.appendChild(el("div", "icon", info.icon));
+
+        var range = el("div", "range");
+        range.appendChild(el("strong", "", round(data.daily.temperature_2m_max[i]) + "\u00B0"));
+        range.appendChild(el("span", "low", " / " + round(data.daily.temperature_2m_min[i]) + "\u00B0"));
+        item.appendChild(range);
+
+        item.appendChild(el("div", "rain", info.text + ", rain " + (data.daily.precipitation_probability_max[i] || 0) + "%"));
+        list.appendChild(item);
+      });
+      result.appendChild(list);
+    }
+
+    function setBusy(isBusy) {
+      button.disabled = isBusy;
+      input.setAttribute("aria-busy", String(isBusy));
+    }
+
+    function hideSuggestions() {
+      suggestionList.hidden = true;
+      suggestionList.textContent = "";
+    }
+
+    // ---------- 7. Main actions ----------
+    async function loadCity(city) {
+      var requestId = ++latestRequest;
+      hideSuggestions();
+      result.textContent = "";
+      showMessage("Loading weather for " + city.name + "...", "loading");
+      setBusy(true);
+      try {
+        var data = await getWeather(city);
+        if (requestId !== latestRequest) return;     // a newer search started
+        showMessage("");
+        showWeather(city, data);
+      } catch (err) {
+        if (requestId !== latestRequest) return;
+        showMessage(err.message, "error");
+      } finally {
+        if (requestId === latestRequest) setBusy(false);
+      }
+    }
+
+    async function searchByName(raw) {
+      var check = validate(raw);
+      if (!check.ok) {
+        input.setAttribute("aria-invalid", "true");
+        result.textContent = "";
+        showMessage(check.message, "error");
+        return;
+      }
+      input.removeAttribute("aria-invalid");
+
+      var requestId = ++latestRequest;
+      hideSuggestions();
+      result.textContent = "";
+      showMessage("Searching for " + check.name + "...", "loading");
+      setBusy(true);
+      try {
+        var cities = await findCities(check.name, 1);
+        if (requestId !== latestRequest) return;
+        if (cities.length === 0) {
+          showMessage("We could not find \"" + check.name + "\". Check the spelling or try a nearby city.", "error");
+          setBusy(false);
+          return;
+        }
+        setBusy(false);
+        await loadCity(cities[0]);
+      } catch (err) {
+        if (requestId !== latestRequest) return;
+        showMessage(err.message, "error");
+        setBusy(false);
+      }
+    }
+
+    // ---------- 8. Suggestions (debounced) ----------
+    async function updateSuggestions() {
+      var check = validate(input.value);
+      if (!check.ok) { hideSuggestions(); return; }
+      try {
+        var cities = await findCities(check.name, 5);
+        if (input.value.trim() !== check.name) return;   // user kept typing
+        suggestionList.textContent = "";
+        if (cities.length === 0) { hideSuggestions(); return; }
+        cities.forEach(function (city) {
+          var item = el("li");
+          var choice = el("button", "", cityLabel(city));
+          choice.type = "button";
+          choice.addEventListener("click", function () {
+            input.value = city.name;
+            loadCity(city);
+          });
+          item.appendChild(choice);
+          suggestionList.appendChild(item);
+        });
+        suggestionList.hidden = false;
+      } catch (err) {
+        hideSuggestions();    // suggestions are optional, so stay quiet
+      }
+    }
+
+    // ---------- 9. Events ----------
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      clearTimeout(debounceTimer);
+      searchByName(input.value);
+    });
+
+    input.addEventListener("input", function () {
+      input.removeAttribute("aria-invalid");
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(updateSuggestions, DEBOUNCE_MS);
+    });
+
+    document.addEventListener("click", function (event) {
+      if (!form.contains(event.target)) hideSuggestions();
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") hideSuggestions();
+    });
+
+    // ---------- 10. First visit: friendly empty state ----------
+    showMessage("Search for a city above to see the weather.");
+  </script>
+</body>
+</html>

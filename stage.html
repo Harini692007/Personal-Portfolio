@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pricing – Sample Plans</title>
+  <style>
+    :root {
+      --ink: #1c2434;
+      --muted: #5b6577;
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --line: #dfe4ee;
+      --accent: #4f46e5;
+      --accent-dark: #3d35c4;
+      --accent-soft: #eceafe;
+      --gold: #f5a524;
+      --green: #12805c;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.6;
+    }
+
+    .pricing { width: min(100% - 2rem, 70rem); margin-inline: auto; padding-block: clamp(3rem, 8vw, 5rem); }
+
+    .site-nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 2rem; }
+    .site-nav a { color: var(--accent); font-weight: 600; }
+
+    .intro { text-align: center; margin-bottom: 2rem; }
+    .intro h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; margin: 0 0 0.75rem; }
+    .intro p { color: var(--muted); margin: 0 auto; max-width: 36rem; }
+
+    /* ---------- Billing switch (real buttons) ---------- */
+    .switch-wrap { display: flex; justify-content: center; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 3rem; }
+    .switch {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.3rem;
+    }
+    .switch button {
+      position: relative;
+      z-index: 1;
+      font: inherit;
+      font-weight: 600;
+      min-width: 6.5rem;
+      padding: 0.5rem 1.25rem;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: color 0.3s ease;
+    }
+    .switch button[aria-pressed="true"] { color: #fff; }
+    .switch::before {
+      content: "";
+      position: absolute;
+      top: 0.3rem; bottom: 0.3rem; left: 0.3rem;
+      width: calc(50% - 0.3rem);
+      background: var(--accent);
+      border-radius: 999px;
+      transition: transform 0.3s ease;
+    }
+    .switch[data-cycle="yearly"]::before { transform: translateX(100%); }
+    .save-note { background: #dcf5ea; color: var(--green); font-size: 0.85rem; font-weight: 600; padding: 0.2rem 0.7rem; border-radius: 999px; }
+
+    /* ---------- Cards ---------- */
+    .plans {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      align-items: stretch;
+    }
+
+    .plan {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 2rem 1.75rem;
+      transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+    }
+    .plan:hover, .plan:focus-within {
+      transform: translateY(-8px);
+      box-shadow: 0 18px 40px rgba(28, 36, 52, 0.14);
+      border-color: var(--accent);
+    }
+    .plan.featured {
+      border: 2px solid var(--accent);
+      box-shadow: 0 12px 30px rgba(79, 70, 229, 0.18);
+    }
+
+    /* Ribbon badges */
+    .badge {
+      position: absolute;
+      top: -0.85rem;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #fff;
+      background: var(--accent);
+      padding: 0.3rem 1rem;
+      border-radius: 999px;
+    }
+    .badge.gold { background: var(--gold); color: #3a2600; }
+
+    .plan h2 { font-size: 1.35rem; margin: 0 0 0.25rem; }
+    .plan .tagline { color: var(--muted); margin: 0 0 1.25rem; font-size: 0.95rem; }
+
+    .price { display: flex; align-items: baseline; gap: 0.35rem; margin: 0; transition: opacity 0.2s ease, transform 0.2s ease; }
+    .price.swap { opacity: 0; transform: translateY(6px); }
+    .amount { font-size: 3rem; font-weight: 800; line-height: 1; }
+    .per { color: var(--muted); }
+    .billed { color: var(--muted); font-size: 0.9rem; margin: 0.4rem 0 1.5rem; min-height: 1.4rem; transition: opacity 0.2s ease; }
+    .billed.swap { opacity: 0; }
+
+    .features { list-style: none; margin: 0 0 2rem; padding: 0; flex-grow: 1; }
+    .features li { position: relative; padding-left: 1.75rem; margin-bottom: 0.6rem; }
+    .features li::before {
+      content: "\2713";
+      position: absolute; left: 0; top: 0;
+      width: 1.25rem; height: 1.25rem;
+      display: grid; place-items: center;
+      font-size: 0.75rem; font-weight: 700;
+      color: var(--accent); background: var(--accent-soft);
+      border-radius: 50%;
+      top: 0.2rem;
+    }
+
+    /* Call to action */
+    .cta {
+      display: block;
+      text-align: center;
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      padding: 0.85rem 1rem;
+      border-radius: 0.6rem;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 2px solid transparent;
+      transition: background 0.25s ease, color 0.25s ease, transform 0.25s ease;
+    }
+    .cta:hover { background: var(--accent); color: #fff; transform: scale(1.03); }
+    .featured .cta { background: var(--accent); color: #fff; }
+    .featured .cta:hover { background: var(--accent-dark); }
+
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+    .disclaimer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 2.5rem; }
+
+    /* ---------- Responsive ---------- */
+    @media (min-width: 48rem) {
+      .plans { grid-template-columns: repeat(3, 1fr); }
+      .plan.featured { transform: scale(1.04); }
+      .plan.featured:hover, .plan.featured:focus-within { transform: scale(1.04) translateY(-8px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+      .plan:hover, .plan:focus-within, .plan.featured, .plan.featured:hover, .plan.featured:focus-within { transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="pricing">
+    <nav class="site-nav" aria-label="Site navigation">
+      <a href="index.html">Home</a>
+      <a href="stage.html" aria-current="page">Pricing</a>
+      <a href="to.html">To-do</a>
+      <a href="wheater.html">Weather</a>
+    </nav>
+    <header class="intro">
+      <h1>Simple pricing for every stage</h1>
+      <p>Pick a plan that fits your team. Switch to yearly billing and pay less every month.</p>
+    </header>
+
+    <div class="switch-wrap">
+      <div class="switch" id="switch" data-cycle="monthly" role="group" aria-label="Billing cycle">
+        <button type="button" id="btn-monthly" aria-pressed="true">Monthly</button>
+        <button type="button" id="btn-yearly" aria-pressed="false">Yearly</button>
+      </div>
+      <span class="save-note">Save over 20% yearly</span>
+    </div>
+
+    <section class="plans" aria-label="Pricing plans">
+
+      <article class="plan" data-monthly="249" data-yearly="2390">
+        <h2>Starter</h2>
+        <p class="tagline">For individuals just getting going.</p>
+        <p class="price"><span class="amount">₹249</span><span class="per">/ month</span></p>
+        <p class="billed">Billed monthly</p>
+        <ul class="features">
+          <li>1 project</li>
+          <li>Basic analytics</li>
+          <li>Community support</li>
+          <li>1 GB storage</li>
+        </ul>
+        <a class="cta" href="#">Choose Starter</a>
+      </article>
+
+      <article class="plan featured" data-monthly="599" data-yearly="5750">
+        <span class="badge">Popular</span>
+        <h2>Pro</h2>
+        <p class="tagline">For growing teams that need more.</p>
+        <p class="price"><span class="amount">₹599</span><span class="per">/ month</span></p>
+        <p class="billed">Billed monthly</p>
+        <ul class="features">
+          <li>10 projects</li>
+          <li>Advanced analytics</li>
+          <li>Priority email support</li>
+          <li>50 GB storage</li>
+          <li>Custom domains</li>
+        </ul>
+        <a class="cta" href="#">Choose Pro</a>
+      </article>
+
+      <article class="plan" data-monthly="1199" data-yearly="11510">
+        <span class="badge gold">Best Value</span>
+        <h2>Team</h2>
+        <p class="tagline">For companies with bigger needs.</p>
+        <p class="price"><span class="amount">₹1,199</span><span class="per">/ month</span></p>
+        <p class="billed">Billed monthly</p>
+        <ul class="features">
+          <li>Unlimited projects</li>
+          <li>Team dashboards</li>
+          <li>Phone and chat support</li>
+          <li>500 GB storage</li>
+          <li>Roles and permissions</li>
+        </ul>
+        <a class="cta" href="#">Choose Team</a>
+      </article>
+
+    </section>
+
+    <p class="disclaimer">Sample plans and prices for a design exercise. Not a real company.</p>
+  </main>
+
+  <script>
+    var switchEl = document.getElementById("switch");
+    var buttons = { monthly: document.getElementById("btn-monthly"), yearly: document.getElementById("btn-yearly") };
+    var plans = document.querySelectorAll(".plan");
+
+    function rupees(n) {
+      return "\u20b9" + Number(n).toLocaleString("en-IN");
+    }
+
+    function setPeriod(period) {
+      var yearly = period === "yearly";
+      switchEl.dataset.cycle = period;
+
+      Object.keys(buttons).forEach(function (key) {
+        buttons[key].setAttribute("aria-pressed", String(key === period));
+      });
+
+      plans.forEach(function (plan) {
+        var price = plan.querySelector(".price");
+        var billed = plan.querySelector(".billed");
+        price.classList.add("swap");
+        billed.classList.add("swap");
+
+        setTimeout(function () {
+          var monthly = Number(plan.dataset.monthly);
+          var year = Number(plan.dataset.yearly);
+
+          plan.querySelector(".amount").textContent = rupees(yearly ? year : monthly);
+          plan.querySelector(".per").textContent = yearly ? "/ year" : "/ month";
+          billed.textContent = yearly
+            ? "You save " + rupees(monthly * 12 - year) + " a year"
+            : "Billed monthly";
+
+          price.classList.remove("swap");
+          billed.classList.remove("swap");
+        }, 180);
+      });
+    }
+
+    buttons.monthly.addEventListener("click", function () { setPeriod("monthly"); });
+    buttons.yearly.addEventListener("click", function () { setPeriod("yearly"); });
+    setPeriod("monthly");
+  </script>
+</body>
+</html>
